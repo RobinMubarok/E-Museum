@@ -6,7 +6,7 @@ import React, { useRef, useState, useCallback } from 'react';
  */
 export function useLiquidPointer() {
   const ref = useRef(null);
-  const [coords, setCoords] = useState({ x: 50, y: 20, dx: 0, dy: 0, active: false });
+  const [coords, setCoords] = useState({ x: 50, y: 20, dx: 0, dy: 0, skx: 0, sky: 0, active: false });
 
   const onPointerMove = useCallback((e) => {
     const el = ref.current;
@@ -15,13 +15,21 @@ export function useLiquidPointer() {
     if (!rect.width || !rect.height) return;
     const x = Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100));
     const y = Math.max(0, Math.min(100, ((e.clientY - rect.top) / rect.height) * 100));
-    const dx = ((x - 50) / 50) * 3;
-    const dy = ((y - 50) / 50) * 2;
-    setCoords({ x, y, dx, dy, active: true });
+    const nx = (x - 50) / 50;
+    const ny = (y - 50) / 50;
+    setCoords({
+      x,
+      y,
+      dx: nx * 4,
+      dy: ny * 3,
+      skx: nx * -1.4,
+      sky: ny * 1.1,
+      active: true,
+    });
   }, []);
 
   const onPointerLeave = useCallback(() => {
-    setCoords((prev) => ({ ...prev, dx: 0, dy: 0, active: false }));
+    setCoords((prev) => ({ ...prev, dx: 0, dy: 0, skx: 0, sky: 0, active: false }));
   }, []);
 
   const style = {
@@ -29,6 +37,8 @@ export function useLiquidPointer() {
     '--lg-y': `${coords.y.toFixed(1)}%`,
     '--lg-dx': `${coords.dx.toFixed(2)}px`,
     '--lg-dy': `${coords.dy.toFixed(2)}px`,
+    '--lg-skx': `${coords.skx.toFixed(2)}deg`,
+    '--lg-sky': `${coords.sky.toFixed(2)}deg`,
   };
 
   return { ref, style, active: coords.active, onPointerMove, onPointerLeave };

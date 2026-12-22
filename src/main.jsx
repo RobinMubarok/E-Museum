@@ -5,7 +5,7 @@ import { LiquidAudioPlayer } from './components/LiquidAudioPlayer';
 import { LiquidPanoramaViewer } from './components/LiquidPanoramaViewer';
 import { LiquidCollectionTools } from './components/LiquidCollectionTools';
 import { mountGlassRefractFilter } from './components/GlassFilter';
-import { FluidGlassLens } from './components/FluidGlass';
+import FluidGlass from './components/FluidGlass';
 
 function enhanceStaticGlassControls() {
   document.querySelectorAll('.glass, .kartu-koleksi, .panel').forEach((el) => {
@@ -16,16 +16,21 @@ function enhanceStaticGlassControls() {
       if (!rect.width || !rect.height) return;
       const x = Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100));
       const y = Math.max(0, Math.min(100, ((e.clientY - rect.top) / rect.height) * 100));
-      const dx = ((x - 50) / 50) * (el.classList.contains('glass') ? 3 : 2);
-      const dy = ((y - 50) / 50) * 2;
+      const nx = (x - 50) / 50;
+      const ny = (y - 50) / 50;
+      const factor = el.classList.contains('glass') ? 1 : 0.55;
       el.style.setProperty('--lg-x', `${x.toFixed(1)}%`);
       el.style.setProperty('--lg-y', `${y.toFixed(1)}%`);
-      el.style.setProperty('--lg-dx', `${dx.toFixed(2)}px`);
-      el.style.setProperty('--lg-dy', `${dy.toFixed(2)}px`);
+      el.style.setProperty('--lg-dx', `${(nx * 4 * factor).toFixed(2)}px`);
+      el.style.setProperty('--lg-dy', `${(ny * 3 * factor).toFixed(2)}px`);
+      el.style.setProperty('--lg-skx', `${(nx * -1.4 * factor).toFixed(2)}deg`);
+      el.style.setProperty('--lg-sky', `${(ny * 1.1 * factor).toFixed(2)}deg`);
     });
     el.addEventListener('pointerleave', () => {
       el.style.setProperty('--lg-dx', '0px');
       el.style.setProperty('--lg-dy', '0px');
+      el.style.setProperty('--lg-skx', '0deg');
+      el.style.setProperty('--lg-sky', '0deg');
     });
   });
 }
@@ -123,7 +128,27 @@ function mountIslands() {
       lensHost.id = 'react-fluid-glass-root';
       canvasHost.prepend(lensHost);
     }
-    createRoot(lensHost).render(<FluidGlassLens />);
+    createRoot(lensHost).render(
+      <FluidGlass
+        shape="lens"
+        size={260}
+        refraction={1}
+        dispersion={0.35}
+        interaction="follow"
+        frost={0}
+        color="#ffffff"
+        tint={0}
+        reflection={1}
+        shadow={0.5}
+        elevation={0.4}
+        smoothness={0.5}
+        wobble={0.5}
+        spin={0.3}
+        idle
+        morphOnClick
+        intro
+      />
+    );
   }
 
   enhanceStaticGlassControls();

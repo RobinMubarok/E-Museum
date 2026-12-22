@@ -162,8 +162,8 @@ SVG;
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700;900&family=Cinzel:wght@500;600;700&family=Lora:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="<?= e(url('assets/css/style.css')) ?>?v=20261222k">
-  <script src="<?= e(url('assets/dist/liquid-ui.js')) ?>?v=20261222k" defer></script>
+  <link rel="stylesheet" href="<?= e(url('assets/css/style.css')) ?>?v=20261222q">
+  <script src="<?= e(url('assets/dist/liquid-ui.js')) ?>?v=20261222p" defer></script>
 </head>
 <body class="situs-publik">
 <a class="skip-link" href="#konten">Lewati ke konten utama</a>
