@@ -56,8 +56,8 @@ require __DIR__ . '/includes/header.php';
   <p class="kicker">Hubungi Kami</p>
   <h1>Kontak</h1>
 
-  <div class="tur-grid" style="grid-template-columns:1fr">
-    <section class="panel" aria-labelledby="j-info">
+  <div class="grid-dua grid-kontak">
+    <section class="panel an-panel" aria-labelledby="j-info">
       <h2 id="j-info">Informasi Kontak</h2>
       <?php if ($alamat !== ''): ?><p><strong>Alamat:</strong> <?= nl2br(e($alamat)) ?></p><?php endif; ?>
       <?php if ($telpUmum !== ''): ?><p><strong>Telepon:</strong> <?= e($telpUmum) ?></p><?php endif; ?>

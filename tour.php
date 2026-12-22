@@ -64,26 +64,47 @@ require __DIR__ . '/includes/header.php';
 
   <div class="tur-grid">
     <div>
-      <div class="pano-viewport" data-pano tabindex="0" role="region" aria-label="Panorama <?= e($sceneAktif['judul']) ?>. Geser dengan mouse, sentuh, atau tombol panah.">
-        <div class="pano-dunia"<?= $sceneAktif['panorama'] ? ' style="background-image:url(\'' . e(berkas_url($sceneAktif['panorama'])) . '\')"' : '' ?>>
-          <?php foreach ($hotspots as $h):
-              $x = max(0, min(100, (float)$h['posisi_x']));
-              $y = max(0, min(100, (float)$h['posisi_y']));
-              $tautanHs = url('tour.php?scene=' . $sceneAktif['slug'] . '&hs=' . (int)$h['id']) . '#panel-hotspot';
-          ?>
-            <a class="hotspot glass" href="<?= e($tautanHs) ?>"
-               style="left:<?= $x ?>%;top:<?= $y ?>%"
-               aria-label="Titik informasi: <?= e($h['judul']) ?>"
-               <?= (int)$h['id'] === (int)($hotspotAktif['id'] ?? -1) ? 'aria-current="true"' : '' ?>>
-              <span aria-hidden="true">+</span>
-            </a>
-          <?php endforeach; ?>
+      <?php
+      $panoHotspots = [];
+      foreach ($hotspots as $h) {
+          $panoHotspots[] = [
+              'id' => (int)$h['id'],
+              'title' => (string)$h['judul'],
+              'type' => (string)$h['tipe'],
+              'x' => max(0, min(100, (float)$h['posisi_x'])),
+              'y' => max(0, min(100, (float)$h['posisi_y'])),
+              'href' => url('tour.php?scene=' . $sceneAktif['slug'] . '&hs=' . (int)$h['id']) . '#panel-hotspot',
+          ];
+      }
+      $panoPayload = json_encode([
+          'sceneTitle' => (string)$sceneAktif['judul'],
+          'panoramaUrl' => $sceneAktif['panorama'] ? berkas_url($sceneAktif['panorama']) : '',
+          'hotspots' => $panoHotspots,
+          'activeHotspotId' => $hotspotAktif ? (int)$hotspotAktif['id'] : null,
+      ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+      ?>
+      <div data-react-pano="<?= e($panoPayload) ?>">
+        <div class="pano-viewport" data-pano tabindex="0" role="region" aria-label="Panorama <?= e($sceneAktif['judul']) ?>. Geser dengan mouse, sentuh, atau tombol panah.">
+          <div class="pano-dunia"<?= $sceneAktif['panorama'] ? ' style="background-image:url(\'' . e(berkas_url($sceneAktif['panorama'])) . '\')"' : '' ?>>
+            <?php foreach ($hotspots as $h):
+                $x = max(0, min(100, (float)$h['posisi_x']));
+                $y = max(0, min(100, (float)$h['posisi_y']));
+                $tautanHs = url('tour.php?scene=' . $sceneAktif['slug'] . '&hs=' . (int)$h['id']) . '#panel-hotspot';
+            ?>
+              <a class="hotspot glass" href="<?= e($tautanHs) ?>"
+                 style="left:<?= $x ?>%;top:<?= $y ?>%"
+                 aria-label="Titik informasi: <?= e($h['judul']) ?>"
+                 <?= (int)$h['id'] === (int)($hotspotAktif['id'] ?? -1) ? 'aria-current="true"' : '' ?>>
+                <span aria-hidden="true">+</span>
+              </a>
+            <?php endforeach; ?>
+          </div>
+          <?php if (!$sceneAktif['panorama']): ?>
+            <div class="pano-kosong-label" aria-hidden="true">Panorama 360° untuk area ini belum diunggah pengelola.</div>
+          <?php endif; ?>
         </div>
-        <?php if (!$sceneAktif['panorama']): ?>
-          <div class="pano-kosong-label" aria-hidden="true">Panorama 360° untuk area ini belum diunggah pengelola.</div>
-        <?php endif; ?>
       </div>
-      <p class="meta" style="margin-top:10px">Geser panorama untuk melihat sekeliling. Tekan titik (+) untuk membuka informasi.</p>
+      <p class="meta" style="margin-top:10px">Geser panorama atau gunakan slider untuk melihat sekeliling. Tekan titik (+) untuk membuka informasi.</p>
     </div>
 
     <section id="panel-hotspot" class="panel panel-hotspot" aria-live="polite" aria-label="Panel informasi">

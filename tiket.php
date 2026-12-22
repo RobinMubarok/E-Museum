@@ -20,8 +20,8 @@ require __DIR__ . '/includes/header.php';
   <p class="kicker">Kunjungan</p>
   <h1>Tiket dan Jadwal</h1>
 
-  <div class="tur-grid" style="grid-template-columns:1fr">
-    <section class="panel" aria-labelledby="j-personal">
+  <div class="grid-dua">
+    <section class="panel an-panel" aria-labelledby="j-personal">
       <h2 id="j-personal">Pengunjung Personal</h2>
       <p>Pembelian tiket untuk pengunjung perorangan dilakukan melalui layanan Dolan Banyumas.</p>
       <?php if ($urlAman !== ''): ?>

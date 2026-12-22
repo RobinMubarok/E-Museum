@@ -70,6 +70,7 @@ require __DIR__ . '/includes/header.php';
     <?php endif; ?>
 
     <?php if ($koleksi): ?>
+      <div id="react-koleksi-tools"></div>
       <ul class="grid-koleksi">
         <?php foreach ($koleksi as $item): ?>
           <li><?= kartu_koleksi($item) ?></li>

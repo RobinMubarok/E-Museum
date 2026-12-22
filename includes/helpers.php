@@ -150,22 +150,29 @@ function hapus_berkas(?string $berkas): void
     }
 }
 
-/** Pemutar audio dengan kontrol kaca cair. Dipakai di halaman publik. */
+/** Pemutar audio dengan kontrol kaca cair (React LiquidAudioPlayer). Dipakai di halaman publik. */
 function pemutar_audio(string $sumber, string $label): string
 {
-    $src = e(berkas_url($sumber));
+    $src = berkas_url($sumber);
+    $propsJson = e(json_encode([
+        'src' => $src,
+        'label' => $label,
+    ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+    $srcAttr = e($src);
     $namaLabel = e($label);
     return <<<HTML
-<div class="pemutar" data-pemutar>
-  <audio preload="metadata" src="{$src}" aria-label="{$namaLabel}"></audio>
-  <button type="button" class="glass tombol-putar" aria-label="Putar audio {$namaLabel}">Putar</button>
-  <div class="pemutar-tengah">
-    <input type="range" class="geser geser-audio" min="0" max="100" step="0.1" value="0" aria-label="Posisi audio">
-    <span class="waktu">0:00 / 0:00</span>
+<div data-react-audio="{$propsJson}">
+  <div class="pemutar" data-pemutar>
+    <audio preload="metadata" src="{$srcAttr}" aria-label="{$namaLabel}"></audio>
+    <button type="button" class="glass tombol-putar" aria-label="Putar audio {$namaLabel}">Putar</button>
+    <div class="pemutar-tengah">
+      <input type="range" class="geser geser-audio" min="0" max="100" step="0.1" value="0" aria-label="Posisi audio">
+      <span class="waktu">0:00 / 0:00</span>
+    </div>
+    <label class="volume-label">Volume
+      <input type="range" class="geser geser-volume" min="0" max="1" step="0.05" value="1">
+    </label>
   </div>
-  <label class="volume-label">Volume
-    <input type="range" class="geser geser-volume" min="0" max="1" step="0.05" value="1">
-  </label>
 </div>
 HTML;
 }
@@ -177,9 +184,11 @@ function kartu_koleksi(array $koleksi): string
         ? '<img src="' . e(berkas_url($koleksi['foto'])) . '" alt="Foto ' . $judul . '" width="600" height="400" loading="lazy">'
         : '<div class="foto-kosong" role="img" aria-label="Foto belum tersedia">Foto belum tersedia</div>';
     $meta = implode(' · ', array_filter([(string)$koleksi['jenis'], (string)$koleksi['kategori']]));
-    $metaHtml = $meta !== '' ? '<p class="meta">' . e($meta) . '</p>' : '';
+    $metaHtml = $meta !== '' ? '<p class="kartu-koleksi__meta">' . e($meta) . '</p>' : '';
     $tautan = e(url('koleksi-detail.php?id=' . (int)$koleksi['id']));
-    return '<article class="kartu-koleksi">' . $foto
-        . '<div class="isi-kartu"><h3>' . $judul . '</h3>' . $metaHtml
-        . '<a class="glass" href="' . $tautan . '">Lihat detail<span class="sr-only"> ' . $judul . '</span></a></div></article>';
+    return '<article class="kartu-koleksi">'
+        . '<div class="kartu-koleksi__media">' . $foto . '</div>'
+        . '<div class="isi-kartu">' . $metaHtml . '<h3>' . $judul . '</h3>'
+        . '<a class="glass" href="' . $tautan . '">Lihat detail<span class="sr-only"> ' . $judul . '</span></a>'
+        . '</div></article>';
 }
