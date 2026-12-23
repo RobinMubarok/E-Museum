@@ -4,146 +4,166 @@ require_once __DIR__ . '/includes/helpers.php';
 
 $halamanAktif = 'tour';
 $judulHalaman = 'Virtual Tour 360° | ' . SITE_NAME;
-$deskripsiHalaman = 'Tur virtual 360 derajat ruang pamer diorama Jenderal Soedirman dalam koleksi pameran khusus Museum Wayang Banyumas.';
-
-$semuaScene = db_all('SELECT * FROM scene ORDER BY urutan, id');
-$scenePerId = [];
-foreach ($semuaScene as $s) {
-    $scenePerId[(int)$s['id']] = $s;
-}
-
-$slugDipilih = (string)($_GET['scene'] ?? '');
-$sceneAktif = null;
-foreach ($semuaScene as $s) {
-    if ($s['slug'] === $slugDipilih) {
-        $sceneAktif = $s;
-    }
-}
-if ($sceneAktif === null && $semuaScene) {
-    $sceneAktif = $semuaScene[0];
-}
-
-$hotspots = $sceneAktif
-    ? db_all('SELECT * FROM hotspot WHERE scene_id = ? ORDER BY id', 'i', [(int)$sceneAktif['id']])
-    : [];
-
-$idHotspot = (int)($_GET['hs'] ?? 0);
-$hotspotAktif = null;
-foreach ($hotspots as $h) {
-    if ((int)$h['id'] === $idHotspot) {
-        $hotspotAktif = $h;
-    }
-}
-
-$koleksiTerkait = null;
-if ($hotspotAktif && $hotspotAktif['tipe'] === 'koleksi' && $hotspotAktif['koleksi_id']) {
-    $koleksiTerkait = db_baris(
-        "SELECT id, judul FROM koleksi WHERE id = ? AND status = 'aktif'",
-        'i',
-        [(int)$hotspotAktif['koleksi_id']]
-    );
-}
+$deskripsiHalaman = 'Virtual tour 360 derajat Museum Wayang Banyumas.';
+$scenePreview = db_baris(
+    'SELECT * FROM scene WHERE panorama IS NOT NULL AND panorama <> ? ORDER BY urutan ASC, id ASC LIMIT 1',
+    's',
+    ['']
+);
+$previewUrl = $scenePreview && $scenePreview['panorama']
+    ? berkas_url($scenePreview['panorama'])
+    : url('assets/images/museum-wayang-360.jpg');
 
 require __DIR__ . '/includes/header.php';
 ?>
-<main id="konten" class="container">
-  <p class="kicker">Virtual Tour</p>
-  <h1>Virtual Tour 360°</h1>
-
-  <?php if (!$semuaScene): ?>
-    <p class="keadaan-kosong" role="status"><?= db_error() ? 'Tur belum dapat dimuat. Silakan coba lagi nanti.' : 'Area pamer belum tersedia.' ?></p>
-  <?php else: ?>
-
-  <ul class="tab-nav" aria-label="Navigasi antarruang">
-    <?php foreach ($semuaScene as $s): ?>
-      <li>
-        <a class="glass" href="<?= e(url('tour.php?scene=' . $s['slug'])) ?>"<?= $s['id'] === $sceneAktif['id'] ? ' aria-current="page"' : '' ?>><?= e($s['judul']) ?></a>
-      </li>
-    <?php endforeach; ?>
-  </ul>
-
-  <div class="tur-grid">
-    <div>
-      <?php
-      $panoHotspots = [];
-      foreach ($hotspots as $h) {
-          $panoHotspots[] = [
-              'id' => (int)$h['id'],
-              'title' => (string)$h['judul'],
-              'type' => (string)$h['tipe'],
-              'x' => max(0, min(100, (float)$h['posisi_x'])),
-              'y' => max(0, min(100, (float)$h['posisi_y'])),
-              'href' => url('tour.php?scene=' . $sceneAktif['slug'] . '&hs=' . (int)$h['id']) . '#panel-hotspot',
-          ];
-      }
-      $panoPayload = json_encode([
-          'sceneTitle' => (string)$sceneAktif['judul'],
-          'panoramaUrl' => $sceneAktif['panorama'] ? berkas_url($sceneAktif['panorama']) : '',
-          'hotspots' => $panoHotspots,
-          'activeHotspotId' => $hotspotAktif ? (int)$hotspotAktif['id'] : null,
-      ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-      ?>
-      <div data-panorama-360="<?= e($panoPayload) ?>">
-        <div class="pano-viewport" data-pano-360-viewport tabindex="0" role="region" aria-label="Panorama <?= e($sceneAktif['judul']) ?>. Geser dengan mouse, sentuh, atau tombol panah.">
-          <div class="pano-dunia"<?= $sceneAktif['panorama'] ? ' style="background-image:url(\'' . e(berkas_url($sceneAktif['panorama'])) . '\')"' : '' ?>>
-            <?php foreach ($hotspots as $h):
-                $x = max(0, min(100, (float)$h['posisi_x']));
-                $y = max(0, min(100, (float)$h['posisi_y']));
-                $tautanHs = url('tour.php?scene=' . $sceneAktif['slug'] . '&hs=' . (int)$h['id']) . '#panel-hotspot';
-            ?>
-              <a class="hotspot glass" href="<?= e($tautanHs) ?>"
-                 style="left:<?= $x ?>%;top:<?= $y ?>%"
-                 aria-label="Titik informasi: <?= e($h['judul']) ?>"
-                 <?= (int)$h['id'] === (int)($hotspotAktif['id'] ?? -1) ? 'aria-current="true"' : '' ?>>
-                <span aria-hidden="true">+</span>
-              </a>
-            <?php endforeach; ?>
-          </div>
-          <?php if (!$sceneAktif['panorama']): ?>
-            <div class="pano-kosong-label" aria-hidden="true">Panorama 360° untuk area ini belum diunggah pengelola.</div>
-          <?php endif; ?>
-        </div>
-      </div>
-      <p class="meta" style="margin-top:10px">Geser panorama atau gunakan slider untuk melihat sekeliling. Tekan titik (+) untuk membuka informasi.</p>
-    </div>
-
-    <section id="panel-hotspot" class="panel panel-hotspot" aria-live="polite" aria-label="Panel informasi">
-      <?php if ($hotspotAktif): ?>
-        <h2><?= e($hotspotAktif['judul']) ?></h2>
-        <?= paragraf($hotspotAktif['deskripsi']) ?: '<p class="meta">Deskripsi belum tersedia.</p>' ?>
-
-        <?php if ($hotspotAktif['tipe'] === 'koleksi'): ?>
-          <?php if ($koleksiTerkait): ?>
-            <p><a class="glass glass-utama" href="<?= e(url('koleksi-detail.php?id=' . (int)$koleksiTerkait['id'])) ?>">Lihat koleksi terkait</a></p>
-          <?php else: ?>
-            <p class="meta">Koleksi terkait belum ditentukan.</p>
-          <?php endif; ?>
-        <?php elseif ($hotspotAktif['tipe'] === 'pindah'): ?>
-          <?php $tujuan = $scenePerId[(int)$hotspotAktif['scene_tujuan_id']] ?? null; ?>
-          <?php if ($tujuan): ?>
-            <p><a class="glass glass-utama" href="<?= e(url('tour.php?scene=' . $tujuan['slug'])) ?>">Pindah ke <?= e($tujuan['judul']) ?></a></p>
-          <?php else: ?>
-            <p class="meta">Tujuan perpindahan belum ditentukan.</p>
-          <?php endif; ?>
-        <?php endif; ?>
-
-        <h3 style="margin-top:20px">Audio Pemandu</h3>
-        <?php if (!empty($hotspotAktif['audio'])): ?>
-          <?= pemutar_audio($hotspotAktif['audio'], 'Pemandu ' . $hotspotAktif['judul']) ?>
-        <?php else: ?>
-          <p class="keadaan-kosong">Audio pemandu belum tersedia.</p>
-        <?php endif; ?>
-      <?php else: ?>
-        <h2>Panel Informasi</h2>
-        <?php if ($hotspots): ?>
-          <p>Pilih salah satu titik (+) pada panorama untuk melihat informasi koleksi, keterangan, atau perpindahan ke area lain.</p>
-        <?php else: ?>
-          <p class="keadaan-kosong">Belum ada titik informasi di area ini.</p>
-        <?php endif; ?>
-      <?php endif; ?>
-    </section>
+<main id="konten" class="tour-play-screen">
+  <div class="tour-preview" style="--tour-preview-image:url('<?= e($previewUrl) ?>')">
+    <a class="tour-play-button" href="<?= e(url('virtual.php')) ?>" aria-label="Mulai Virtual Tour 360 derajat">
+      <span class="tour-play-icon" aria-hidden="true"></span>
+    </a>
   </div>
-  <?php endif; ?>
 </main>
-<script src="<?= e(url('assets/js/panorama-360.js')) ?>?v=20261223a" defer></script>
+<style>
+  #konten.tour-play-screen {
+    min-height: clamp(520px, calc(100dvh - 280px), 760px);
+    margin: 0;
+    padding: 0;
+    display: grid;
+    place-items: center;
+  }
+
+  .tour-preview {
+    width: min(720px, 78%);
+    aspect-ratio: 16 / 10;
+    display: grid;
+    place-items: center;
+    position: relative;
+    overflow: hidden;
+    border: 1px solid rgba(255,255,255,.72);
+    border-radius: 19% / 24%;
+    background:
+      linear-gradient(rgba(16, 12, 8, .12), rgba(16, 12, 8, .12)),
+      var(--tour-preview-image) center / cover no-repeat;
+    box-shadow:
+      inset 0 1px 1px rgba(255,255,255,.88),
+      inset 0 0 0 2px rgba(170,220,244,.18),
+      0 18px 50px rgba(0,0,0,.38),
+      0 0 24px rgba(173,225,255,.24);
+  }
+
+  .tour-preview::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background:
+      linear-gradient(145deg, rgba(255,255,255,.28), transparent 34%, transparent 68%, rgba(130,200,230,.16));
+    pointer-events: none;
+  }
+
+  .tour-preview::after {
+    content: "";
+    position: absolute;
+    inset: 5px;
+    border: 1px solid rgba(255,255,255,.34);
+    border-radius: calc(19% - 2px) / calc(24% - 2px);
+    box-shadow: inset 0 1px 8px rgba(255,255,255,.22);
+    pointer-events: none;
+  }
+
+  .tour-preview {
+    isolation: isolate;
+  }
+
+  .tour-play-button {
+    position: relative;
+    z-index: 2;
+  }
+
+  /* Main page backdrop remains visible around the smaller preview. */
+  #konten.tour-play-screen {
+    background:
+      radial-gradient(circle at 50% 48%, rgba(255,255,255,.10), transparent 38%);
+  }
+
+  .tour-play-button {
+    width: 108px;
+    height: 108px;
+    display: grid;
+    place-items: center;
+    border: 0;
+    border-radius: 50%;
+    background:
+      linear-gradient(145deg, rgba(255,255,255,.68) 0%, rgba(255,255,255,.18) 38%, rgba(90,150,180,.28) 62%, rgba(255,255,255,.42) 100%);
+    background-color: rgba(117,170,198,.28);
+    backdrop-filter: blur(18px) saturate(155%);
+    -webkit-backdrop-filter: blur(18px) saturate(155%);
+    box-shadow:
+      inset 0 1px 1px rgba(255,255,255,.95),
+      inset 0 -12px 24px rgba(35,92,132,.25),
+      0 12px 36px rgba(0,0,0,.42),
+      0 0 28px rgba(131,208,255,.32);
+    color: #fff;
+    text-decoration: none;
+    overflow: hidden;
+  }
+
+  .tour-play-button::after {
+    content: "";
+    grid-area: 1 / 1;
+    align-self: start;
+    width: 78%;
+    height: 34%;
+    margin-top: 7px;
+    border-radius: 50%;
+    background: linear-gradient(180deg, rgba(255,255,255,.72), rgba(255,255,255,0));
+    transform: rotate(-8deg);
+    opacity: .9;
+    pointer-events: none;
+  }
+
+  .tour-play-icon {
+    grid-area: 1 / 1;
+    display: block;
+    width: 0;
+    height: 0;
+    margin-left: 9px;
+    border-top: 17px solid transparent;
+    border-bottom: 17px solid transparent;
+    border-left: 27px solid #fff;
+    filter: drop-shadow(0 1px 2px rgba(0,0,0,.55));
+    z-index: 1;
+  }
+
+  .tour-play-button:hover {
+    background:
+      linear-gradient(145deg, rgba(255,255,255,.78) 0%, rgba(255,255,255,.24) 38%, rgba(76,172,224,.38) 62%, rgba(255,255,255,.48) 100%);
+    box-shadow:
+      inset 0 1px 1px rgba(255,255,255,.98),
+      inset 0 -12px 24px rgba(35,92,132,.28),
+      0 14px 42px rgba(0,0,0,.48),
+      0 0 36px rgba(131,208,255,.48);
+  }
+
+  .tour-play-button:focus-visible {
+    outline: 0;
+  }
+
+  @media (max-width: 600px) {
+    #konten.tour-play-screen {
+      min-height: 520px;
+    }
+
+    .tour-preview {
+      width: calc(100% - 28px);
+      aspect-ratio: 4 / 3;
+      border-radius: 18% / 20%;
+    }
+
+    .tour-play-button {
+      width: 88px;
+      height: 88px;
+    }
+  }
+</style>
 <?php require __DIR__ . '/includes/footer.php'; ?>

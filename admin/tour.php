@@ -6,6 +6,58 @@ admin_wajib_masuk();
 
 $tipeValid = ['info', 'koleksi', 'pindah'];
 
+function google_maps_location_from_url(string $url): ?array
+{
+    $patterns = [
+        '/@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/',
+        '/[?&](?:ll|q|query)=(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/',
+        '/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)',
+    ];
+    foreach ($patterns as $pattern) {
+        if (preg_match($pattern, $url, $match)) {
+            return ['lat' => (float)$match[1], 'lng' => (float)$match[2]];
+        }
+    }
+    return null;
+}
+
+function expand_google_maps_url(string $url): string
+{
+    if (!function_exists('curl_init')) return $url;
+    $ch = curl_init($url);
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_FOLLOWLOCATION => true,
+        CURLOPT_MAXREDIRS => 10,
+        CURLOPT_CONNECTTIMEOUT => 5,
+        CURLOPT_TIMEOUT => 10,
+        CURLOPT_USERAGENT => 'MuseumWayangLocationPicker/1.0',
+    ]);
+    curl_exec($ch);
+    $effectiveUrl = curl_getinfo($ch, CURLINFO_EFFECTIVE_URL);
+    curl_close($ch);
+    return is_string($effectiveUrl) && $effectiveUrl !== '' ? $effectiveUrl : $url;
+}
+
+if (($_POST['aksi'] ?? '') === 'lokasi_resolve') {
+    header('Content-Type: application/json');
+    if (!csrf_valid()) {
+        http_response_code(403);
+        echo json_encode(['ok' => false, 'error' => 'Sesi formulir berakhir.']);
+        exit;
+    }
+    $url = trim((string)($_POST['gmaps_url'] ?? ''));
+    $expandedUrl = expand_google_maps_url($url);
+    $location = google_maps_location_from_url($expandedUrl);
+    echo json_encode([
+        'ok' => $location !== null,
+        'lat' => $location['lat'] ?? null,
+        'lng' => $location['lng'] ?? null,
+        'expanded_url' => $expandedUrl,
+    ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit;
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!csrf_valid()) {
         flash_set('gagal', 'Sesi formulir berakhir. Silakan coba lagi.');
@@ -15,7 +67,55 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $aksi = (string)($_POST['aksi'] ?? '');
     $sceneDipilih = (int)($_POST['scene_id'] ?? $_GET['scene'] ?? 0);
 
-    if ($aksi === 'scene_simpan') {
+    if ($aksi === 'lokasi_simpan') {
+        $mapsUrl = trim((string)($_POST['gmaps_url'] ?? ''));
+        $lat = trim((string)($_POST['gmaps_lat'] ?? ''));
+        $lng = trim((string)($_POST['gmaps_lng'] ?? ''));
+        $placeName = trim((string)($_POST['gmaps_place_name'] ?? ''));
+
+        if ($mapsUrl === '' || !preg_match('#^https?://(?:[^./]+\.)*(?:google\.[^/]+|goo\.gl|g\.co)/#i', $mapsUrl)) {
+            flash_set('gagal', 'Masukkan link Google Maps yang valid.');
+            alihkan('admin/tour.php');
+        }
+        $location = google_maps_location_from_url($mapsUrl);
+        if (!$location) {
+            $expandedUrl = expand_google_maps_url($mapsUrl);
+            $location = google_maps_location_from_url($expandedUrl);
+        }
+        if ($location) {
+            $lat = (string)$location['lat'];
+            $lng = (string)$location['lng'];
+        }
+        if (!is_numeric($lat) || !is_numeric($lng)) {
+            flash_set('gagal', 'Tautan Google Maps tidak mengandung koordinat yang dapat dibaca.');
+            alihkan('admin/tour.php');
+        }
+        if ((float)$lat < -90 || (float)$lat > 90 || (float)$lng < -180 || (float)$lng > 180) {
+            flash_set('gagal', 'Koordinat lokasi tidak valid.');
+            alihkan('admin/tour.php');
+        }
+        $gagal = false;
+        foreach (
+            [
+                'gmaps_url' => $mapsUrl,
+                'gmaps_lat' => (string)$lat,
+                'gmaps_lng' => (string)$lng,
+                'gmaps_place_name' => $placeName,
+            ] as $kunci => $nilai
+        ) {
+            if (!db_ubah(
+                'INSERT INTO pengaturan (kunci, nilai) VALUES (?, ?) ON DUPLICATE KEY UPDATE nilai = VALUES(nilai)',
+                'ss',
+                [$kunci, $nilai]
+            )) {
+                $gagal = true;
+            }
+        }
+        flash_set(
+            $gagal ? 'gagal' : 'sukses',
+            $gagal ? 'Lokasi gagal disimpan.' : 'Lokasi berhasil disimpan.'
+        );
+    } elseif ($aksi === 'scene_simpan') {
         $id = (int)($_POST['id'] ?? 0);
         $judul = mb_substr(trim((string)($_POST['judul'] ?? '')), 0, 150);
         $slug = strtolower(trim((string)($_POST['slug'] ?? '')));
@@ -163,9 +263,231 @@ if (isset($_GET['edit_hs'])) {
 
 $semuaKoleksi = db_all('SELECT id, judul FROM koleksi ORDER BY judul');
 $labelTipe = ['info' => 'Informasi', 'koleksi' => 'Koleksi terkait', 'pindah' => 'Pindah area'];
+$gmapsPlaceName = pengaturan('gmaps_place_name');
+$gmapsUrl = pengaturan('gmaps_url');
+$gmapsLat = pengaturan('gmaps_lat');
+$gmapsLng = pengaturan('gmaps_lng');
+$gmapsUrlJson = json_encode($gmapsUrl, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+$gmapsLatJson = json_encode($gmapsLat !== '' ? $gmapsLat : '-7.4241', JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+$gmapsLngJson = json_encode($gmapsLng !== '' ? $gmapsLng : '109.2409', JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+$gmapsPlaceNameJson = json_encode($gmapsPlaceName, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 
 admin_mulai('Virtual Tour', 'tour');
 ?>
+<section class="blok-admin panel" aria-labelledby="judul-lokasi">
+  <h2 id="judul-lokasi">Lokasi Google Maps</h2>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+  <style>
+    #location-picker-form .location-link-row { display: flex; gap: 8px; align-items: center; }
+    #location-picker-form .location-link-row input { flex: 1; min-width: 0; }
+    .location-coordinate-details {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin: 12px 0;
+    }
+    .location-coordinate-details div {
+      border: 1px solid #d9d2c5;
+      border-radius: 8px;
+      padding: 9px 11px;
+      background: rgba(255,255,255,.55);
+    }
+    .location-coordinate-details span { display: block; font-size: 12px; opacity: .75; }
+    .location-coordinate-details strong { display: block; margin-top: 3px; word-break: break-word; }
+    .location-summary-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .location-summary {
+      border: 1px solid #d9d2c5;
+      border-radius: 8px;
+      padding: 11px 12px;
+      background: rgba(255,255,255,.55);
+    }
+    .location-summary h3 { font-size: 14px; margin: 0 0 7px; }
+    .location-summary p { margin: 3px 0; }
+    #location-save-button:disabled { opacity: .55; cursor: not-allowed; }
+    @media (max-width: 600px) { .location-coordinate-details { grid-template-columns: 1fr; } }
+    @media (max-width: 700px) { .location-summary-grid { grid-template-columns: 1fr; } }
+  </style>
+  <form class="formulir" id="location-picker-form" method="post" action="<?= e(url('admin/tour.php')) ?>">
+    <?= csrf_isi() ?>
+    <input type="hidden" name="aksi" value="lokasi_simpan">
+    <input type="hidden" id="gmaps-lat" name="gmaps_lat" value="<?= e($gmapsLat) ?>">
+    <input type="hidden" id="gmaps-lng" name="gmaps_lng" value="<?= e($gmapsLng) ?>">
+    <input type="hidden" id="gmaps-place-name" name="gmaps_place_name" value="<?= e($gmapsPlaceName) ?>">
+    <input type="hidden" id="gmaps-preview-valid" value="0">
+    <div class="location-summary-grid">
+      <section class="location-summary" aria-labelledby="saved-location-title">
+        <h3 id="saved-location-title">Lokasi tersimpan</h3>
+        <p><strong><?= e($gmapsPlaceName ?: 'Belum ada lokasi') ?></strong></p>
+        <p class="meta"><?= e(($gmapsLat ?: '-') . ' , ' . ($gmapsLng ?: '-')) ?></p>
+      </section>
+      <section class="location-summary" aria-labelledby="selected-location-title">
+        <h3 id="selected-location-title">Lokasi terpilih</h3>
+        <p><strong id="selected-location-name"><?= e($gmapsPlaceName ?: 'Belum dipilih') ?></strong></p>
+        <p class="meta" id="selected-location-coordinate"><?= e(($gmapsLat ?: '-') . ' , ' . ($gmapsLng ?: '-')) ?></p>
+      </section>
+    </div>
+    <div class="baris">
+      <label for="gmaps-url">Link Google Maps</label>
+      <div class="location-link-row">
+        <input type="url" id="gmaps-url" name="gmaps_url" value="<?= e($gmapsUrl) ?>" placeholder="Tempel link Google Maps lokasi..." style="flex:1">
+        <button type="button" id="location-preview-button" class="tombol-padat">Tampilkan</button>
+      </div>
+      <small>Koordinat dibaca dari link Google Maps, lalu lokasi ditampilkan melalui OpenStreetMap.</small>
+    </div>
+    <p id="location-link-status" class="meta"></p>
+    <div id="location-picker" style="height:380px;width:100%;border-radius:8px;background:#ddd;margin-bottom:12px;"></div>
+    <div class="location-coordinate-details" aria-live="polite">
+      <div>
+        <span>Nama tempat</span>
+        <strong id="location-name-detail"><?= e($gmapsPlaceName ?: 'Belum dipilih') ?></strong>
+      </div>
+      <div>
+        <span>Koordinat</span>
+        <strong id="location-coordinate-detail"><?= e(($gmapsLat ?: '-') . ' , ' . ($gmapsLng ?: '-')) ?></strong>
+      </div>
+    </div>
+    <p id="location-selection" class="meta" style="margin-bottom:12px"></p>
+    <button type="submit" id="location-save-button" class="tombol-padat" disabled>Simpan lokasi</button>
+  </form>
+</section>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script>
+  (() => {
+    if (!window.L) return;
+    const initialLat = Number(<?= $gmapsLatJson ?>);
+    const initialLng = Number(<?= $gmapsLngJson ?>);
+    const initialName = <?= $gmapsPlaceNameJson ?>;
+    const latInput = document.getElementById('gmaps-lat');
+    const lngInput = document.getElementById('gmaps-lng');
+    const nameInput = document.getElementById('gmaps-place-name');
+    const mapsUrlInput = document.getElementById('gmaps-url');
+    const linkStatus = document.getElementById('location-link-status');
+    const nameDetail = document.getElementById('location-name-detail');
+    const coordinateDetail = document.getElementById('location-coordinate-detail');
+    const selectionText = document.getElementById('location-selection');
+    const selectedName = document.getElementById('selected-location-name');
+    const selectedCoordinate = document.getElementById('selected-location-coordinate');
+    const previewValid = document.getElementById('gmaps-preview-valid');
+    const saveButton = document.getElementById('location-save-button');
+    const savedUrl = <?= $gmapsUrlJson ?>;
+    let validatedUrl = '';
+
+    const setSaveState = (valid) => {
+      previewValid.value = valid ? '1' : '0';
+      saveButton.disabled = !valid;
+    };
+
+    const map = L.map('location-picker').setView([initialLat, initialLng], initialName ? 16 : 13);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+    }).addTo(map);
+    const marker = L.marker([initialLat, initialLng], { draggable: true }).addTo(map);
+
+    const setLocation = (lat, lng, name) => {
+      latInput.value = String(lat);
+      lngInput.value = String(lng);
+      if (name !== undefined) {
+        nameInput.value = name;
+      }
+      nameDetail.textContent = nameInput.value || 'Belum ada nama';
+      coordinateDetail.textContent = `${Number(lat).toFixed(7)}, ${Number(lng).toFixed(7)}`;
+      selectedName.textContent = nameInput.value || 'Belum ada nama';
+      selectedCoordinate.textContent = `${Number(lat).toFixed(7)} , ${Number(lng).toFixed(7)}`;
+      selectionText.textContent = `Lokasi dipilih — Latitude: ${Number(lat).toFixed(7)} | Longitude: ${Number(lng).toFixed(7)}`;
+    };
+    setLocation(initialLat, initialLng, initialName);
+    if (savedUrl && initialName && initialLat && initialLng) {
+      validatedUrl = savedUrl;
+      setSaveState(true);
+    }
+
+    const parseGoogleMapsUrl = (url) => {
+      const patterns = [
+        /@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/,
+        /[?&](?:ll|q|query)=(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/,
+        /!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/
+      ];
+      for (const pattern of patterns) {
+        const match = url.match(pattern);
+        if (match) return { lat: Number(match[1]), lng: Number(match[2]) };
+      }
+      return null;
+    };
+
+    const nameFromGoogleUrl = (url) => {
+      try {
+        const parsed = new URL(url);
+        const place = parsed.pathname.match(/\/place\/([^/]+)/);
+        if (place) return decodeURIComponent(place[1].replace(/\+/g, ' '));
+        const query = parsed.searchParams.get('query') || parsed.searchParams.get('q');
+        if (query && !/^[-\d.,\s]+$/.test(query)) return query;
+      } catch (error) {}
+      return '';
+    };
+
+    const reverseGeocode = async (lat, lng) => {
+      try {
+        const response = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&addressdetails=1&lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lng)}&accept-language=id`, {
+          headers: { 'Accept': 'application/json' }
+        });
+        const result = await response.json();
+        return result.display_name || nameFromGoogleUrl(mapsUrlInput.value) || 'Lokasi Google Maps';
+      } catch (error) {
+        return nameFromGoogleUrl(mapsUrlInput.value) || 'Lokasi Google Maps';
+      }
+    };
+
+    document.getElementById('location-preview-button').addEventListener('click', async () => {
+      const url = mapsUrlInput.value.trim();
+      setSaveState(false);
+      validatedUrl = '';
+      linkStatus.textContent = 'Membaca link Google Maps...';
+      let coordinates = parseGoogleMapsUrl(url);
+      if (!coordinates && /(?:maps\.app\.goo\.gl|goo\.gl\/maps|g\.co\/)/i.test(url)) {
+        const csrf = document.querySelector('#location-picker-form input[name="csrf"]')?.value || '';
+        const formData = new FormData();
+        formData.append('aksi', 'lokasi_resolve');
+        formData.append('csrf', csrf);
+        formData.append('gmaps_url', url);
+        try {
+          const response = await fetch(window.location.href, { method: 'POST', body: formData });
+          const resolved = await response.json();
+          if (resolved.ok) coordinates = { lat: Number(resolved.lat), lng: Number(resolved.lng) };
+        } catch (error) {}
+      }
+      if (!coordinates) {
+        linkStatus.textContent = 'Koordinat tidak ditemukan. Gunakan link yang memuat pin/lokasi. Link pendek maps.app.goo.gl perlu dibuka dan disalin sebagai link Google Maps panjang.';
+        setSaveState(false);
+        return;
+      }
+      if (coordinates.lat < -90 || coordinates.lat > 90 || coordinates.lng < -180 || coordinates.lng > 180) {
+        linkStatus.textContent = 'Koordinat pada link Google Maps tidak valid.';
+        setSaveState(false);
+        return;
+      }
+      marker.setLatLng([coordinates.lat, coordinates.lng]);
+      map.setView([coordinates.lat, coordinates.lng], 16);
+      const name = await reverseGeocode(coordinates.lat, coordinates.lng);
+      setLocation(coordinates.lat, coordinates.lng, name);
+      validatedUrl = url;
+      setSaveState(mapsUrlInput.value.trim() === validatedUrl);
+      linkStatus.textContent = 'Lokasi berhasil dibaca.';
+    });
+
+    mapsUrlInput.addEventListener('input', () => {
+      setSaveState(false);
+      validatedUrl = '';
+      linkStatus.textContent = 'Link berubah. Tekan Tampilkan lalu pastikan lokasi valid pada peta.';
+    });
+  })();
+</script>
+
 <section class="blok-admin" aria-labelledby="judul-area">
   <h2 id="judul-area">Area atau Scene</h2>
 
