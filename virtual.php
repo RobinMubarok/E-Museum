@@ -12,11 +12,23 @@ foreach ($scenes as $scene) {
     );
     $payloadHotspots = [];
     foreach ($hotspots as $hotspot) {
+        $collection = null;
+        if ($hotspot['tipe'] === 'koleksi' && (int)($hotspot['koleksi_id'] ?? 0) > 0) {
+            $collection = db_baris(
+                "SELECT id, judul, foto FROM koleksi WHERE id = ? AND status = 'aktif'",
+                'i',
+                [(int)$hotspot['koleksi_id']]
+            );
+        }
         $payloadHotspots[] = [
             'id' => (int)$hotspot['id'],
             'title' => (string)$hotspot['judul'],
             'description' => (string)($hotspot['deskripsi'] ?? ''),
             'type' => (string)$hotspot['tipe'],
+            'collectionId' => $collection ? (int)$collection['id'] : 0,
+            'collectionTitle' => $collection ? (string)$collection['judul'] : '',
+            'collectionImage' => $collection && $collection['foto'] ? berkas_url($collection['foto']) : '',
+            'collectionUrl' => $collection ? url('koleksi-detail.php?id=' . (int)$collection['id']) : '',
             'x' => (float)$hotspot['posisi_x'],
             'y' => (float)$hotspot['posisi_y'],
             'sceneTarget' => (int)($hotspot['scene_tujuan_id'] ?? 0),
@@ -190,6 +202,15 @@ $gmapsUrlJson = json_encode($gmapsUrl, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_S
       box-shadow: inset 0 1px 1px rgba(255,255,255,.92), 0 2px 12px rgba(0,0,0,.28);
     }
     #info audio { width: 100%; margin-top: 12px; }
+    #info .virtual-info-image {
+      display: block;
+      width: min(260px, 100%);
+      max-height: 280px;
+      object-fit: contain;
+      margin: 12px auto;
+      border-radius: 12px;
+    }
+    #info a { color: #dff4ff; }
     .mobile-only { display: none !important; }
     body.mobile-device .mobile-only { display: inline-block !important; }
     @media (max-width: 700px), (pointer: coarse) {
@@ -403,10 +424,24 @@ $gmapsUrlJson = json_encode($gmapsUrl, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_S
       }
       const copy = document.getElementById('info-copy');
       copy.innerHTML = '<h3>' + escapeHtml(h.title) + '</h3><p>' + escapeHtml(h.description || 'Informasi belum tersedia.') + '</p>';
+      if (h.type === 'koleksi') {
+        if (h.collectionImage) {
+          copy.innerHTML += '<img class="virtual-info-image" src="' + escapeAttribute(h.collectionImage) + '" alt="' + escapeAttribute(h.collectionTitle || h.title) + '">';
+        }
+        if (h.collectionTitle) {
+          copy.innerHTML += '<p><strong>' + escapeHtml(h.collectionTitle) + '</strong></p>';
+        }
+        if (h.collectionUrl) {
+          copy.innerHTML += '<p><a href="' + escapeAttribute(h.collectionUrl) + '">Lihat detail koleksi</a></p>';
+        }
+      }
       if (h.audio) copy.innerHTML += '<audio controls src="' + h.audio + '"></audio>';
       info.style.display = 'block';
     }
     function escapeHtml(v) { const d=document.createElement('div'); d.textContent=v; return d.innerHTML; }
+    function escapeAttribute(v) {
+      return escapeHtml(String(v)).replace(/'/g, '&#39;');
+    }
     function updateHotspots() {
       const rect = viewer.getBoundingClientRect();
       (scenes[sceneIndex]?.hotspots || []).forEach(h => {
