@@ -4,7 +4,7 @@ require_once __DIR__ . '/includes/helpers.php';
 
 $halamanAktif = 'tour';
 $judulHalaman = 'Virtual Tour 360° | ' . SITE_NAME;
-$deskripsiHalaman = 'Tur virtual 360 derajat Museum Wayang Banyumas dengan titik informasi dan audio pemandu.';
+$deskripsiHalaman = 'Tur virtual 360 derajat ruang pamer diorama Jenderal Soedirman dalam koleksi pameran khusus Museum Wayang Banyumas.';
 
 $semuaScene = db_all('SELECT * FROM scene ORDER BY urutan, id');
 $scenePerId = [];
@@ -83,8 +83,8 @@ require __DIR__ . '/includes/header.php';
           'activeHotspotId' => $hotspotAktif ? (int)$hotspotAktif['id'] : null,
       ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
       ?>
-      <div data-react-pano="<?= e($panoPayload) ?>">
-        <div class="pano-viewport" data-pano tabindex="0" role="region" aria-label="Panorama <?= e($sceneAktif['judul']) ?>. Geser dengan mouse, sentuh, atau tombol panah.">
+      <div data-panorama-360="<?= e($panoPayload) ?>">
+        <div class="pano-viewport" data-pano-360-viewport tabindex="0" role="region" aria-label="Panorama <?= e($sceneAktif['judul']) ?>. Geser dengan mouse, sentuh, atau tombol panah.">
           <div class="pano-dunia"<?= $sceneAktif['panorama'] ? ' style="background-image:url(\'' . e(berkas_url($sceneAktif['panorama'])) . '\')"' : '' ?>>
             <?php foreach ($hotspots as $h):
                 $x = max(0, min(100, (float)$h['posisi_x']));
@@ -145,4 +145,5 @@ require __DIR__ . '/includes/header.php';
   </div>
   <?php endif; ?>
 </main>
+<script src="<?= e(url('assets/js/panorama-360.js')) ?>?v=20261223a" defer></script>
 <?php require __DIR__ . '/includes/footer.php'; ?>

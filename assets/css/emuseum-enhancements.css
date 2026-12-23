@@ -1,0 +1,106 @@
+/* E-Museum enhancement overlay: preserves the existing site layout and theme. */
+
+/* Replace the decorative crest with the logo supplied for E-Museum. */
+.an-right-nav__crest {
+  background-image: url('../images/logo-emuseum.png');
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: contain;
+}
+.an-right-nav__crest > svg {
+  visibility: hidden;
+}
+
+/* The same logo is used in the existing mobile brand position. */
+.an-mobile-bar .brand-tanda {
+  display: none;
+}
+.an-mobile-bar .brand::before {
+  content: '';
+  display: block;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  background: url('../images/logo-emuseum.png') center / contain no-repeat;
+}
+
+/* True 360-degree viewer. Dimensions and frame inherit the existing pano-viewport. */
+.pano-viewport[data-pano-360-viewport] {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.pano360-canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+}
+.pano360-hotspots {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  pointer-events: none;
+}
+.pano360-hotspots .lg-hotspot {
+  pointer-events: auto;
+}
+.pano360-status {
+  position: absolute;
+  z-index: 5;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  max-width: min(88%, 420px);
+  padding: 12px 18px;
+  border-radius: 18px;
+  color: #fffaf0;
+  background: rgba(34, 28, 22, .72);
+  text-align: center;
+  font-size: .9rem;
+  line-height: 1.5;
+  pointer-events: none;
+}
+.pano360-status[hidden] {
+  display: none;
+}
+.pano360-control {
+  font: inherit;
+}
+.pano360-step {
+  padding: 8px 12px;
+  min-width: 44px;
+  min-height: 44px;
+  font-size: 1.25rem;
+}
+.pano360-range-wrap {
+  display: flex;
+  flex: 1 1 120px;
+  min-width: 0;
+  align-items: center;
+}
+.pano360-range {
+  display: block;
+  width: 100%;
+  min-width: 60px;
+  margin: 0;
+  accent-color: #5c7d73;
+  cursor: pointer;
+}
+.pano360-value {
+  min-width: 3.4em;
+  color: var(--tinta);
+  font-size: .76rem;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.pano360-legacy-hidden {
+  display: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pano360-canvas { scroll-behavior: auto; }
+}

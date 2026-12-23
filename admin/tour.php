@@ -329,7 +329,7 @@ admin_mulai('Virtual Tour', 'tour');
         <div class="baris">
           <label for="h-x">Posisi horizontal (%)</label>
           <input type="number" id="h-x" name="posisi_x" min="0" max="100" step="0.01" value="<?= e((string)($hotspotEdit['posisi_x'] ?? 50)) ?>">
-          <small>Panorama selebar dua layar. Posisi 0 sampai 50% adalah area yang terlihat saat tur dibuka.</small>
+          <small>Untuk panorama 360°, X adalah posisi melingkar (0–100% mengelilingi ruangan), sedangkan Y adalah elevasi (0% atas, 50% sejajar mata, 100% bawah).</small>
         </div>
         <div class="baris">
           <label for="h-y">Posisi vertikal (%)</label>
